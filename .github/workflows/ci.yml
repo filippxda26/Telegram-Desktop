@@ -1,0 +1,23 @@
+name: Mod checks
+
+on:
+  pull_request:
+    branches: [main, integration]
+  push:
+    branches: [main, integration]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node --test mod-release/manifest.test.mjs
