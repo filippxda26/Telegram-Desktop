@@ -64,3 +64,17 @@ jobs:
           cmake --build ..\out --config Debug --parallel
           if errorlevel 1 exit /b 1
           if not exist ..\out\Debug\Telegram.exe exit /b 1
+      - name: Stage unsigned testing executable
+        shell: pwsh
+        run: |
+          $exe = 'tdesktop/out/Debug/Telegram.exe'
+          $signature = Get-AuthenticodeSignature -FilePath $exe
+          if ($signature.Status -ne 'NotSigned') { throw 'Unexpected validation-build signature status' }
+          New-Item -ItemType Directory -Force validation-artifact | Out-Null
+          Copy-Item -LiteralPath $exe -Destination validation-artifact/Telegram-Desktop-test.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-unsigned-test
+          path: validation-artifact/Telegram-Desktop-test.exe
+          if-no-files-found: error
+          retention-days: 7
