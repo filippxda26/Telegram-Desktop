@@ -9728,4 +9728,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_dictation_all_styles" = "All Styles";
 "lng_dictation_original" = "Restore Original";
 
+"lng_mod_message_filter" = "Message Filtering";
+"lng_mod_filter_enable" = "Enable filtering";
+"lng_mod_filter_current_chat" = "Filter the currently open chat";
+"lng_mod_filter_history" = "Include available chat history";
+"lng_mod_filter_rules" = "One rule per line; prefix expressions with ~";
+"lng_mod_filter_exceptions" = "Exceptions, one per line";
+"lng_mod_filter_preview" = "Sample text";
+"lng_mod_filter_test" = "Test";
+"lng_mod_filter_invalid" = "Check your expressions and rule lengths.";
+"lng_mod_filter_matches" = "This text matches the filter.";
+"lng_mod_filter_allowed" = "This text is allowed.";
+"lng_mod_filter_hidden" = "Message hidden · Restore";
+
 // Keys finished

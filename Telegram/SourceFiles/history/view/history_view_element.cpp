@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "iv/iv_rich_page_quote.h"
 #include "iv/iv_rich_page_quote_builder.h"
+#include "history/view/history_view_message_filter_settings.h"
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
@@ -2277,6 +2278,28 @@ void Element::validateText() {
 		clearRichPage();
 		return;
 	}
+	if ((_context == Context::History || _context == Context::Replies)
+		&& !media
+		&& !_textItem->translatedRichPage()
+		&& MessageFilterSettings::For(history()->session()).hides(_textItem)) {
+		if (_text.isEmpty()) {
+			setTextWithLinks(tr::link(tr::lng_mod_filter_hidden(tr::now), 1));
+			_text.setLink(1, std::make_shared<LambdaClickHandler>([
+				weak = base::make_weak(this)
+			](ClickContext context) {
+				const auto strong = weak.get();
+				if (strong && context.button == Qt::LeftButton) {
+					const auto item = strong->data();
+					auto &session = strong->history()->session();
+					MessageFilterSettings::For(session).restore(item);
+					session.data().requestItemTextRefresh(item);
+				}
+			}));
+		}
+		clearRichPage();
+		return;
+	}
+
 	const auto &text = _textItem->_text;
 	if (!summaryShownChanged
 		&& !unavailableReasonShown()

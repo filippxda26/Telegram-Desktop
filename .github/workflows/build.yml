@@ -1,0 +1,80 @@
+name: Windows validation build
+
+on:
+  push:
+    branches: [integration]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'Telegram/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.gitmodules'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 345
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          path: tdesktop
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          sdk: '10.0.26100.0'
+          toolset: '14.44'
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ThirdParty
+            Libraries/win64
+          key: ${{ runner.os }}-vs2026-14.44-x64-${{ hashFiles('tdesktop/Telegram/build/prepare/**') }}
+      - name: Prepare Telegram Desktop dependencies
+        env:
+          CARGO_INCREMENTAL: '0'
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          call tdesktop\Telegram\build\prepare\win.bat skip-release silent
+      - name: Configure and compile Windows client
+        working-directory: tdesktop/Telegram
+        run: |
+          python ..\.agents\skills\process-inbox\scripts\workspace.py build-wait
+          call configure.bat x64 -D TDESKTOP_API_TEST=ON -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D CMAKE_CONFIGURATION_TYPES=Debug -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
+          if errorlevel 1 exit /b 1
+          python ..\.agents\skills\process-inbox\scripts\workspace.py build-wait
+          cmake --build ..\out --config Debug --parallel
+          if errorlevel 1 exit /b 1
+          if not exist ..\out\Debug\Telegram.exe exit /b 1
+      - name: Stage unsigned testing executable
+        shell: pwsh
+        run: |
+          $exe = 'tdesktop/out/Debug/Telegram.exe'
+          $signature = Get-AuthenticodeSignature -FilePath $exe
+          if ($signature.Status -ne 'NotSigned') { throw 'Unexpected validation-build signature status' }
+          New-Item -ItemType Directory -Force validation-artifact | Out-Null
+          Copy-Item -LiteralPath $exe -Destination validation-artifact/Telegram-Desktop-test.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-unsigned-test
+          path: validation-artifact/Telegram-Desktop-test.exe
+          if-no-files-found: error
+          retention-days: 7

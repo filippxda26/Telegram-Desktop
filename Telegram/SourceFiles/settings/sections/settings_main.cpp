@@ -28,6 +28,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_cloud_themes.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "history/history.h"
+#include "history/view/history_view_element.h"
+#include "history/view/history_view_message_filter_settings.h"
 #include "info/profile/info_profile_badge.h"
 #include "info/profile/info_profile_emoji_status_panel.h"
 #include "info/profile/info_profile_phone_menu.h"
@@ -73,6 +76,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_item_base.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
+#include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/wrap/slide_wrap.h"
@@ -359,6 +364,82 @@ void Cover::refreshQrButtonGeometry(int newWidth) {
 	_qrButton->moveToRight(buttonRight - inset, buttonTop, newWidth);
 }
 
+void MessageFilterBox(
+		not_null<Ui::GenericBox*> box,
+		not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	const auto peer = controller->activeChatCurrent().peer();
+	const auto peerId = peer ? peer->id.value : uint64(0);
+	auto &settings = HistoryView::MessageFilterSettings::For(*session);
+	box->setTitle(tr::lng_mod_message_filter());
+	box->setWidth(st::boxWideWidth);
+	const auto enabled = box->addRow(object_ptr<Ui::Checkbox>(
+		box,
+		tr::lng_mod_filter_enable(tr::now),
+		settings.enabled()));
+	auto selected = (Ui::Checkbox*)nullptr;
+	auto history = (Ui::Checkbox*)nullptr;
+	if (peer) {
+		selected = box->addRow(object_ptr<Ui::Checkbox>(
+			box,
+			tr::lng_mod_filter_current_chat(tr::now),
+			settings.selected(peerId)));
+		history = box->addRow(object_ptr<Ui::Checkbox>(
+			box,
+			tr::lng_mod_filter_history(tr::now),
+			settings.includesHistory(peerId)));
+	}
+	const auto rules = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		Ui::InputField::Mode::MultiLine,
+		tr::lng_mod_filter_rules(),
+		settings.rules()));
+	const auto exceptions = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		Ui::InputField::Mode::MultiLine,
+		tr::lng_mod_filter_exceptions(),
+		settings.exceptions()));
+	const auto preview = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		Ui::InputField::Mode::MultiLine,
+		tr::lng_mod_filter_preview()));
+	box->addLeftButton(tr::lng_mod_filter_test(), [=] {
+		const auto filter = HistoryView::MessageFilter::Compile(
+			rules->getLastText(),
+			exceptions->getLastText());
+		box->showToast(!filter
+			? tr::lng_mod_filter_invalid(tr::now)
+			: filter->matches(preview->getLastText())
+			? tr::lng_mod_filter_matches(tr::now)
+			: tr::lng_mod_filter_allowed(tr::now));
+	});
+	box->addButton(tr::lng_settings_save(), [=] {
+		auto &settings = HistoryView::MessageFilterSettings::For(*session);
+		if (!settings.setRules(rules->getLastText(), exceptions->getLastText())) {
+			box->showToast(tr::lng_mod_filter_invalid(tr::now));
+			return;
+		}
+		settings.setEnabled(enabled->checked());
+		if (peer) {
+			settings.setPeer(peerId, selected->checked(), history->checked());
+		}
+		settings.save();
+		if (peer) {
+			const auto chat = session->data().history(peer);
+			for (const auto &block : chat->blocks) {
+				for (const auto &element : block->messages) {
+					session->data().requestItemTextRefresh(element->data());
+				}
+			}
+		}
+		box->closeBox();
+	});
+	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+}
+
 void BuildSectionButtons(SectionBuilder &builder) {
 	const auto session = builder.session();
 	const auto controller = builder.controller();
@@ -436,6 +517,14 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = AdvancedId(),
 		.icon = { &st::menuIconManage },
 		.keywords = { u"performance"_q, u"proxy"_q, u"experimental"_q },
+	});
+
+	builder.addButton({
+		.id = u"main/message-filter"_q,
+		.title = tr::lng_mod_message_filter(),
+		.icon = { &st::menuIconShowInFolder },
+		.onClick = [=] { controller->show(Box(MessageFilterBox, controller)); },
+		.keywords = { u"hide"_q, u"regex"_q, u"message filtering"_q },
 	});
 
 	builder.addSectionButton({

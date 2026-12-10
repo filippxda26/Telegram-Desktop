@@ -1,0 +1,45 @@
+name: Mod checks
+
+on:
+  pull_request:
+    branches: [main, integration]
+  push:
+    branches: [main, integration]
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node --test mod-release/manifest.test.mjs
+      - name: Run message filter tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qt6-base-dev libssl-dev
+          c++ -std=c++20 -Wall -Wextra -Werror -I Telegram/SourceFiles \
+            $(pkg-config --cflags Qt6Core) mod-release/message_filter_test.cpp \
+            Telegram/SourceFiles/history/view/history_view_message_filter.cpp \
+            $(pkg-config --libs Qt6Core) -o "$RUNNER_TEMP/message-filter-test"
+          "$RUNNER_TEMP/message-filter-test"
+      - name: Run Windows update manifest tests
+        run: |
+          node mod-release/project_manifest_fixture.mjs "$RUNNER_TEMP/windows-manifest"
+          c++ -std=c++20 -Wall -Wextra -Werror -I Telegram/SourceFiles \
+            $(pkg-config --cflags Qt6Core openssl) mod-release/project_manifest_test.cpp \
+            Telegram/SourceFiles/core/update_project_manifest.cpp \
+            $(pkg-config --libs Qt6Core openssl) -o "$RUNNER_TEMP/project-manifest-test"
+          "$RUNNER_TEMP/project-manifest-test" "$RUNNER_TEMP/windows-manifest"
