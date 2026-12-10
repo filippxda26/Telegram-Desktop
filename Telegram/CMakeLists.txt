@@ -747,6 +747,8 @@ PRIVATE
     core/ui_integration.h
     core/update_channel.h
     core/update_checker.cpp
+    core/update_project_manifest.cpp
+    core/update_project_manifest.h
     core/update_checker.h
     core/update_keys.cpp
     core/update_keys.h
