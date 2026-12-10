@@ -6,10 +6,19 @@ case "$GITHUB_REPOSITORY" in
   filippxda26/Telegram-Desktop) upstream=telegramdesktop/tdesktop ;;
   *) exit 1 ;;
 esac
+
+printf 'changed=false\n' >> "$GITHUB_OUTPUT"
+remote_branches=$(git ls-remote --heads origin refs/heads/upstream refs/heads/integration)
+for branch in upstream integration; do
+  if ! grep -Fq $'\t'"refs/heads/$branch" <<< "$remote_branches"; then
+    printf '::notice::Upstream sync skipped because the remote %s branch is missing.\n' "$branch"
+    exit 0
+  fi
+done
+
 git fetch --no-tags origin upstream integration
 base=$(git rev-parse origin/integration)
 current=$(git rev-parse origin/upstream)
-printf 'changed=false\n' >> "$GITHUB_OUTPUT"
 
 choose_android() {
   read_property() {
