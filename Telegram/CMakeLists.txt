@@ -1398,6 +1398,10 @@ PRIVATE
     history/view/history_view_summary_header.cpp
     history/view/history_view_summary_header.h
     history/view/history_view_text_helper.cpp
+    history/view/history_view_message_filter.cpp
+    history/view/history_view_message_filter.h
+    history/view/history_view_message_filter_settings.cpp
+    history/view/history_view_message_filter_settings.h
     history/view/history_view_text_helper.h
     history/view/history_view_touch_scroll.cpp
     history/view/history_view_touch_scroll.h
